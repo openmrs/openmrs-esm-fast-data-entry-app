@@ -120,7 +120,12 @@ const AddGroupModal = ({
   const [isPosting, setIsPosting] = useState(false);
   const config = useConfig();
   const [selectedPatientUuid, setSelectedPatientUuid] = useState();
-  const { hsuIdentifier } = useHsuIdIdentifier(selectedPatientUuid);
+  const checkLocation = config.patientLocationMismatchCheck || config.enforcePatientListLocationMatch;
+  const {
+    hsuIdentifier,
+    isLoading: isLoadingHsuIdentifier,
+    isError: hsuIdentifierError,
+  } = useHsuIdIdentifier(checkLocation ? selectedPatientUuid : null, config.patientLocationIdentifierTypeUuid);
   const { sessionLocation } = useSession();
   const { uuid: sessionLocationUuid, display: sessionLocationDisplay } = sessionLocation ?? {};
   const { uuid: hsuLocationUuid, display: hsuLocationDisplay } = hsuIdentifier?.location ?? {};
@@ -184,9 +189,22 @@ const AddGroupModal = ({
   };
 
   useEffect(() => {
-    if (!selectedPatientUuid || !hsuLocationUuid) return;
+    if (!selectedPatientUuid || (checkLocation && isLoadingHsuIdentifier)) return;
 
-    const locationMismatch = sessionLocationUuid !== hsuLocationUuid;
+    if (config.enforcePatientListLocationMatch && hsuIdentifierError) {
+      showSnackbar({
+        kind: 'error',
+        title: t('locationCheckFailed', 'Location check failed'),
+        subtitle: t(
+          'patientLocationCheckFailed',
+          "The patient's location could not be checked, so they were not added. Select them again to retry.",
+        ),
+      });
+      setSelectedPatientUuid(null);
+      return;
+    }
+
+    const locationMismatch = !!hsuLocationUuid && sessionLocationUuid !== hsuLocationUuid;
 
     if (locationMismatch && config.enforcePatientListLocationMatch) {
       showSnackbar({
@@ -224,6 +242,9 @@ const AddGroupModal = ({
     }
   }, [
     selectedPatientUuid,
+    checkLocation,
+    isLoadingHsuIdentifier,
+    hsuIdentifierError,
     sessionLocationUuid,
     sessionLocationDisplay,
     hsuLocationUuid,

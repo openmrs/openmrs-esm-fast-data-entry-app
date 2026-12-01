@@ -19,11 +19,16 @@ import styles from './styles.scss';
 
 const PatientSearchHeader = () => {
   const [selectedPatientUuid, setSelectedPatientUuid] = useState();
-  const { hsuIdentifier } = useHsuIdIdentifier(selectedPatientUuid);
+  const config = useConfig();
+  const checkLocation = config.patientLocationMismatchCheck || config.enforcePatientListLocationMatch;
+  const {
+    hsuIdentifier,
+    isLoading: isLoadingHsuIdentifier,
+    isError: hsuIdentifierError,
+  } = useHsuIdIdentifier(checkLocation ? selectedPatientUuid : null, config.patientLocationIdentifierTypeUuid);
   const { sessionLocation } = useSession();
   const { uuid: sessionLocationUuid, display: sessionLocationDisplay } = sessionLocation ?? {};
   const { uuid: hsuLocationUuid, display: hsuLocationDisplay } = hsuIdentifier?.location ?? {};
-  const config = useConfig();
   const { addPatient, workflowState, activeFormUuid } = useContext(FormWorkflowContext);
   const { t } = useTranslation();
 
@@ -41,9 +46,22 @@ const PatientSearchHeader = () => {
   }, []);
 
   useEffect(() => {
-    if (!selectedPatientUuid || !hsuLocationUuid) return;
+    if (!selectedPatientUuid || (checkLocation && isLoadingHsuIdentifier)) return;
 
-    const locationMismatch = sessionLocationUuid !== hsuLocationUuid;
+    if (config.enforcePatientListLocationMatch && hsuIdentifierError) {
+      showSnackbar({
+        kind: 'error',
+        title: t('locationCheckFailed', 'Location check failed'),
+        subtitle: t(
+          'patientLocationCheckFailed',
+          "The patient's location could not be checked, so they were not added. Select them again to retry.",
+        ),
+      });
+      setSelectedPatientUuid(null);
+      return;
+    }
+
+    const locationMismatch = !!hsuLocationUuid && sessionLocationUuid !== hsuLocationUuid;
 
     if (config.enforcePatientListLocationMatch && locationMismatch) {
       showSnackbar({
@@ -82,6 +100,9 @@ const PatientSearchHeader = () => {
     }
   }, [
     selectedPatientUuid,
+    checkLocation,
+    isLoadingHsuIdentifier,
+    hsuIdentifierError,
     sessionLocationUuid,
     sessionLocationDisplay,
     hsuLocationUuid,
