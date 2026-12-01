@@ -189,7 +189,7 @@ const AddGroupModal = ({
   };
 
   useEffect(() => {
-    if (!selectedPatientUuid || (checkLocation && isLoadingHsuIdentifier)) return;
+    if (!selectedPatientUuid || isLoadingHsuIdentifier) return;
 
     if (config.enforcePatientListLocationMatch && hsuIdentifierError) {
       showSnackbar({
@@ -242,7 +242,6 @@ const AddGroupModal = ({
     }
   }, [
     selectedPatientUuid,
-    checkLocation,
     isLoadingHsuIdentifier,
     hsuIdentifierError,
     sessionLocationUuid,

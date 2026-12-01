@@ -46,7 +46,7 @@ const PatientSearchHeader = () => {
   }, []);
 
   useEffect(() => {
-    if (!selectedPatientUuid || (checkLocation && isLoadingHsuIdentifier)) return;
+    if (!selectedPatientUuid || isLoadingHsuIdentifier) return;
 
     if (config.enforcePatientListLocationMatch && hsuIdentifierError) {
       showSnackbar({
@@ -100,7 +100,6 @@ const PatientSearchHeader = () => {
     }
   }, [
     selectedPatientUuid,
-    checkLocation,
     isLoadingHsuIdentifier,
     hsuIdentifierError,
     sessionLocationUuid,
