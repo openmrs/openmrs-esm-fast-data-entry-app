@@ -147,7 +147,7 @@ describe('PatientSearchHeader - Enforcement Feature', () => {
         identifier: 'updated',
         location: { ...mismatchedHsuLocation.location },
       },
-    } as ReturnType<typeof useHsuIdIdentifier>);
+    } as unknown as ReturnType<typeof useHsuIdIdentifier>);
     rerender(content());
 
     expect(showModal).toHaveBeenCalledOnce();
@@ -189,5 +189,114 @@ describe('PatientSearchHeader - Enforcement Feature', () => {
     rerender(content('second-form'));
 
     expect(showModal).toHaveBeenCalledTimes(opened);
+  });
+});
+
+describe('PatientSearchHeader - location check', () => {
+  const mockContext = {
+    addPatient: vi.fn(),
+    workflowState: 'NEW_PATIENT',
+    activeFormUuid: 'form-123',
+  };
+  const content = () => (
+    <FormWorkflowContext.Provider value={mockContext as never}>
+      <PatientSearchHeader />
+    </FormWorkflowContext.Provider>
+  );
+
+  beforeEach(() => {
+    mockUseSession.mockReturnValue({
+      sessionLocation: { uuid: 'loc-session', display: 'General Hospital' },
+    } as Session);
+  });
+
+  it('adds the patient without looking up an identifier when no location option is on', () => {
+    mockUseConfig.mockReturnValue({ patientLocationIdentifierTypeUuid: 'type-123' });
+    mockUseHsuIdIdentifier.mockReturnValue({ hsuIdentifier: undefined, isLoading: false } as ReturnType<
+      typeof useHsuIdIdentifier
+    >);
+
+    render(content());
+    fireEvent.click(screen.getByTestId('mock-search-select'));
+
+    expect(mockContext.addPatient).toHaveBeenCalledWith('patient-123');
+    expect(mockUseHsuIdIdentifier).not.toHaveBeenCalledWith('patient-123', expect.anything());
+  });
+
+  it('adds the patient when the mismatch check is on and the patient has no identifier of the configured type', () => {
+    mockUseConfig.mockReturnValue({
+      patientLocationMismatchCheck: true,
+      patientLocationIdentifierTypeUuid: 'type-123',
+    });
+    mockUseHsuIdIdentifier.mockReturnValue({ hsuIdentifier: undefined, isLoading: false } as ReturnType<
+      typeof useHsuIdIdentifier
+    >);
+
+    render(content());
+    fireEvent.click(screen.getByTestId('mock-search-select'));
+
+    expect(mockUseHsuIdIdentifier).toHaveBeenCalledWith('patient-123', 'type-123');
+    expect(mockContext.addPatient).toHaveBeenCalledWith('patient-123');
+    expect(showModal).not.toHaveBeenCalled();
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('waits for the identifier lookup before adding the patient when enforcement is on', () => {
+    mockUseConfig.mockReturnValue({
+      enforcePatientListLocationMatch: true,
+      patientLocationIdentifierTypeUuid: 'type-123',
+    });
+    mockUseHsuIdIdentifier.mockReturnValue({ hsuIdentifier: undefined, isLoading: true } as ReturnType<
+      typeof useHsuIdIdentifier
+    >);
+
+    const { rerender } = render(content());
+    fireEvent.click(screen.getByTestId('mock-search-select'));
+
+    expect(mockContext.addPatient).not.toHaveBeenCalled();
+
+    mockUseHsuIdIdentifier.mockReturnValue({ hsuIdentifier: undefined, isLoading: false } as ReturnType<
+      typeof useHsuIdIdentifier
+    >);
+    rerender(content());
+
+    expect(mockContext.addPatient).toHaveBeenCalledWith('patient-123');
+    expect(mockShowSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('refuses the patient when enforcement is on and the identifier lookup fails', () => {
+    mockUseConfig.mockReturnValue({
+      enforcePatientListLocationMatch: true,
+      patientLocationIdentifierTypeUuid: 'type-123',
+    });
+    mockUseHsuIdIdentifier.mockReturnValue({
+      hsuIdentifier: undefined,
+      isLoading: false,
+      isError: new Error('Network error'),
+    });
+
+    render(content());
+    fireEvent.click(screen.getByTestId('mock-search-select'));
+
+    expect(mockContext.addPatient).not.toHaveBeenCalled();
+    expect(mockShowSnackbar).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error' }));
+  });
+
+  it('adds the patient when only the mismatch check is on and the identifier lookup fails', () => {
+    mockUseConfig.mockReturnValue({
+      patientLocationMismatchCheck: true,
+      patientLocationIdentifierTypeUuid: 'type-123',
+    });
+    mockUseHsuIdIdentifier.mockReturnValue({
+      hsuIdentifier: undefined,
+      isLoading: false,
+      isError: new Error('Network error'),
+    });
+
+    render(content());
+    fireEvent.click(screen.getByTestId('mock-search-select'));
+
+    expect(mockContext.addPatient).toHaveBeenCalledWith('patient-123');
+    expect(showModal).not.toHaveBeenCalled();
   });
 });
