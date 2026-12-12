@@ -1,39 +1,34 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DashboardExtension } from '@openmrs/esm-framework';
 import FormsHomepageLink from './forms-homepage-link';
 
+vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
+  ...(await importOriginal()),
+  DashboardExtension: vi.fn(() => null),
+}));
+
+const mockDashboardExtension = vi.mocked(DashboardExtension);
+
 describe('FormsHomepageLink', () => {
-  const originalGetOpenmrsSpaBase = window.getOpenmrsSpaBase;
+  const originalSpaBase = window.spaBase;
 
   beforeEach(() => {
-    window.getOpenmrsSpaBase = () => '/openmrs/spa/';
-    window.history.pushState({}, '', '/openmrs/spa/home');
+    window.spaBase = '/openmrs/spa';
   });
 
   afterEach(() => {
-    window.getOpenmrsSpaBase = originalGetOpenmrsSpaBase;
-    window.history.pushState({}, '', '/');
+    window.spaBase = originalSpaBase;
   });
 
   it('renders a homepage nav link to the Fast Data Entry forms page', () => {
     render(<FormsHomepageLink />);
 
-    const link = screen.getByRole('link', { name: 'Fast Data Entry' });
-    expect(link).toBeInTheDocument();
-    expect(link).toHaveAttribute('href', '/openmrs/spa/forms');
-    expect(link).toHaveClass('cds--side-nav__link');
-    expect(link).not.toHaveClass('active-left-nav-link');
-    expect(link).not.toHaveAttribute('aria-current');
-  });
-
-  it('highlights the link when on the Fast Data Entry forms page', () => {
-    window.history.pushState({}, '', '/openmrs/spa/forms');
-
-    render(<FormsHomepageLink />);
-
-    const link = screen.getByRole('link', { name: 'Fast Data Entry' });
-    expect(link).toHaveClass('cds--side-nav__link', 'active-left-nav-link');
-    expect(link).toHaveAttribute('aria-current', 'page');
+    expect(mockDashboardExtension.mock.calls[0][0]).toEqual({
+      basePath: '/openmrs/spa',
+      path: 'forms',
+      title: 'fastDataEntry',
+    });
   });
 });
