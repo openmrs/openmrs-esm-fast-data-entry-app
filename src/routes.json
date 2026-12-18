@@ -19,6 +19,13 @@
       "component": "formsAppMenuLink",
       "online": true,
       "offline": true
+    },
+    {
+      "name": "forms-homepage-link",
+      "slot": "homepage-dashboard-slot",
+      "component": "formsHomepageLink",
+      "online": true,
+      "offline": true
     }
   ],
   "modals": [
