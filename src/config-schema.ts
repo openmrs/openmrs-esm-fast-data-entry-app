@@ -118,6 +118,12 @@ export const configSchema = {
     _description: 'If true, prevents adding patients from a different location than the current session.',
     _default: false,
   },
+  patientLocationIdentifierTypeUuid: {
+    _type: Type.PatientIdentifierTypeUuid,
+    _description:
+      'UUID of the patient identifier type whose location is checked against the session location. Patients without an identifier of this type, or whose identifier has no location, are not checked. Used only when patientLocationMismatchCheck or enforcePatientListLocationMatch is true.',
+    _default: '05a29f94-c0ed-11e2-94be-8c13b969e334',
+  },
 };
 
 export type Form = {
@@ -136,4 +142,5 @@ export type Config = {
   formCategoriesToShow: Array<string>;
   patientLocationMismatchCheck: Type.Boolean;
   enforcePatientListLocationMatch: Type.Boolean;
+  patientLocationIdentifierTypeUuid: Type.PatientIdentifierTypeUuid;
 };

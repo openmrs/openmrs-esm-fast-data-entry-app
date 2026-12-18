@@ -2,7 +2,15 @@ import React from 'react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { openmrsFetch, showModal, showSnackbar, useConfig, usePatient, useSession } from '@openmrs/esm-framework';
+import {
+  fetchCurrentPatient,
+  openmrsFetch,
+  showModal,
+  showSnackbar,
+  useConfig,
+  usePatient,
+  useSession,
+} from '@openmrs/esm-framework';
 import { useHsuIdIdentifier } from '../hooks/location-tag.resource';
 import AddGroupModal from './add-group.modal';
 
@@ -13,6 +21,7 @@ vi.mock('@openmrs/esm-framework', async (importOriginal) => ({
   ExtensionSlot: ({ state }) => (
     <button onClick={() => state.selectPatientAction('patient-123')}>Select Patient</button>
   ),
+  fetchCurrentPatient: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -64,7 +73,7 @@ describe('group modal', () => {
 
     vi.mocked(useHsuIdIdentifier).mockReturnValue({
       hsuIdentifier: { identifier: 'updated', location: { ...location } },
-    } as ReturnType<typeof useHsuIdIdentifier>);
+    } as unknown as ReturnType<typeof useHsuIdIdentifier>);
     rerender(<AddGroupModal close={close} onSave={onSave} />);
 
     expect(showModal).toHaveBeenCalledOnce();
@@ -220,5 +229,111 @@ describe('group modal', () => {
     });
 
     expect(showSnackbar).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error' }));
+  });
+});
+
+describe('group modal location check', () => {
+  beforeEach(() => {
+    vi.mocked(fetchCurrentPatient).mockResolvedValue({
+      name: [{ given: ['Peter'], family: 'Opio' }],
+    });
+  });
+
+  it('adds the patient without looking up an identifier when no location option is on', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useConfig).mockReturnValue({ patientLocationIdentifierTypeUuid: 'type-123' });
+    vi.mocked(useHsuIdIdentifier).mockReturnValue({ hsuIdentifier: undefined, isLoading: false } as ReturnType<
+      typeof useHsuIdIdentifier
+    >);
+
+    render(<AddGroupModal close={vi.fn()} onSave={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Select Patient' }));
+
+    expect(await screen.findByText('1 Patients in group')).toBeInTheDocument();
+    expect(fetchCurrentPatient).toHaveBeenCalledWith('patient-123');
+    expect(useHsuIdIdentifier).not.toHaveBeenCalledWith('patient-123', expect.anything());
+  });
+
+  it('adds the patient when the mismatch check is on and the patient has no identifier of the configured type', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useConfig).mockReturnValue({
+      patientLocationMismatchCheck: true,
+      patientLocationIdentifierTypeUuid: 'type-123',
+    });
+    vi.mocked(useHsuIdIdentifier).mockReturnValue({ hsuIdentifier: undefined, isLoading: false } as ReturnType<
+      typeof useHsuIdIdentifier
+    >);
+
+    render(<AddGroupModal close={vi.fn()} onSave={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Select Patient' }));
+
+    expect(await screen.findByText('1 Patients in group')).toBeInTheDocument();
+    expect(useHsuIdIdentifier).toHaveBeenCalledWith('patient-123', 'type-123');
+    expect(showModal).not.toHaveBeenCalled();
+  });
+
+  it('waits for the identifier lookup before adding the patient when enforcement is on', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useConfig).mockReturnValue({
+      enforcePatientListLocationMatch: true,
+      patientLocationIdentifierTypeUuid: 'type-123',
+    });
+    vi.mocked(useHsuIdIdentifier).mockReturnValue({ hsuIdentifier: undefined, isLoading: true } as ReturnType<
+      typeof useHsuIdIdentifier
+    >);
+    const close = vi.fn();
+    const onSave = vi.fn();
+    const { rerender } = render(<AddGroupModal close={close} onSave={onSave} />);
+
+    await user.click(screen.getByRole('button', { name: 'Select Patient' }));
+
+    expect(fetchCurrentPatient).not.toHaveBeenCalled();
+
+    vi.mocked(useHsuIdIdentifier).mockReturnValue({ hsuIdentifier: undefined, isLoading: false } as ReturnType<
+      typeof useHsuIdIdentifier
+    >);
+    rerender(<AddGroupModal close={close} onSave={onSave} />);
+
+    expect(await screen.findByText('1 Patients in group')).toBeInTheDocument();
+    expect(showSnackbar).not.toHaveBeenCalled();
+  });
+
+  it('adds the patient when only the mismatch check is on and the identifier lookup fails', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useConfig).mockReturnValue({
+      patientLocationMismatchCheck: true,
+      patientLocationIdentifierTypeUuid: 'type-123',
+    });
+    vi.mocked(useHsuIdIdentifier).mockReturnValue({
+      hsuIdentifier: undefined,
+      isLoading: false,
+      isError: new Error('Network error'),
+    });
+
+    render(<AddGroupModal close={vi.fn()} onSave={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Select Patient' }));
+
+    expect(await screen.findByText('1 Patients in group')).toBeInTheDocument();
+    expect(showModal).not.toHaveBeenCalled();
+  });
+
+  it('refuses the patient when enforcement is on and the identifier lookup fails', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useConfig).mockReturnValue({
+      enforcePatientListLocationMatch: true,
+      patientLocationIdentifierTypeUuid: 'type-123',
+    });
+    vi.mocked(useHsuIdIdentifier).mockReturnValue({
+      hsuIdentifier: undefined,
+      isLoading: false,
+      isError: new Error('Network error'),
+    });
+
+    render(<AddGroupModal close={vi.fn()} onSave={vi.fn()} />);
+    await user.click(screen.getByRole('button', { name: 'Select Patient' }));
+
+    expect(showSnackbar).toHaveBeenCalledWith(expect.objectContaining({ kind: 'error' }));
+    expect(fetchCurrentPatient).not.toHaveBeenCalled();
+    expect(screen.getByText('0 Patients in group')).toBeInTheDocument();
   });
 });

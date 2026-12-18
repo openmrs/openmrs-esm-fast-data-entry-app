@@ -1,20 +1,52 @@
-import useSWR from 'swr';
-import { openmrsFetch } from '@openmrs/esm-framework';
-import { type Identifier } from '../types';
+import { useEffect, useState } from 'react';
+import { openmrsFetch, restBaseUrl } from '@openmrs/esm-framework';
 
-export function useHsuIdIdentifier(patientUuid: string) {
-  const hsuIdType = '05a29f94-c0ed-11e2-94be-8c13b969e334';
-  const url = patientUuid ? `ws/rest/v1/patient/${patientUuid}/identifier` : null;
-  const { data, error, isValidating } = useSWR<{ data: { results: Array<Identifier> } }, Error>(url, openmrsFetch);
+const identifierRepresentation = 'custom:(identifierType:(uuid),location:(uuid,display))';
 
-  const hsuIdentifier = data?.data?.results.length
-    ? data.data.results.find((id: Identifier) => id.identifierType.uuid == hsuIdType)
-    : undefined;
+interface LocatedIdentifier {
+  identifierType: { uuid: string };
+  location?: { uuid: string; display?: string };
+}
+
+interface IdentifierLookup {
+  patientUuid: string;
+  identifiers?: Array<LocatedIdentifier>;
+  error?: Error;
+}
+
+export function useHsuIdIdentifier(patientUuid: string | null, identifierTypeUuid: string) {
+  const [lookup, setLookup] = useState<IdentifierLookup | null>(null);
+
+  useEffect(() => {
+    if (!patientUuid) {
+      return;
+    }
+    let cancelled = false;
+    openmrsFetch<{ results: Array<LocatedIdentifier> }>(
+      `${restBaseUrl}/patient/${patientUuid}/identifier?v=${identifierRepresentation}`,
+    )
+      .then((response) => {
+        if (!cancelled) {
+          setLookup({ patientUuid, identifiers: response.data.results });
+        }
+      })
+      .catch((error: Error) => {
+        if (!cancelled) {
+          setLookup({ patientUuid, error });
+        }
+      });
+    return () => {
+      cancelled = true;
+      setLookup(null);
+    };
+  }, [patientUuid]);
+
+  // Cleanup clears lookup after this render, so it can still be the previous patient's.
+  const current = patientUuid && lookup?.patientUuid === patientUuid ? lookup : null;
 
   return {
-    hsuIdentifier: hsuIdentifier,
-    isLoading: !data && !error,
-    isError: error,
-    isValidating,
+    hsuIdentifier: current?.identifiers?.find((id) => id.identifierType.uuid === identifierTypeUuid),
+    isLoading: !!patientUuid && !current,
+    isError: current?.error,
   };
 }
