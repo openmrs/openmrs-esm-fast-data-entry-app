@@ -48,7 +48,7 @@ const WorkflowNavigationButtons = () => {
           {isLastPatient ? t('saveForm', 'Save Form') : t('nextPatient', 'Next patient')}
         </Button>
         <Button
-          kind="secondary"
+          kind="primary"
           onClick={() => {
             disposeModal.current?.();
             disposeModal.current = showModal('fde-complete-session-modal', { onComplete: context.submitForComplete });
@@ -57,7 +57,7 @@ const WorkflowNavigationButtons = () => {
           {t('saveAndComplete', 'Save & Complete')}
         </Button>
         <Button
-          kind="tertiary"
+          kind="danger"
           onClick={() => {
             disposeModal.current?.();
             disposeModal.current = showModal('fde-cancel-session-modal', {
