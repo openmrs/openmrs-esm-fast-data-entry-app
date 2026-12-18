@@ -21,11 +21,11 @@ const CancelModal: React.FC<CancelSessionModalProps> = ({ close, onDiscard, onSa
         )}
       </ModalBody>
       <ModalFooter>
-        <Button kind="secondary" onClick={close}>
+        <Button kind="danger" onClick={close}>
           {t('cancel', 'Cancel')}
         </Button>
         <Button
-          kind="danger"
+          kind="secondary"
           onClick={() => {
             onDiscard();
             close();

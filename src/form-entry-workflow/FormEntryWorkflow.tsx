@@ -31,7 +31,7 @@ const WorkflowNavigationButtons = () => {
     <>
       <div className={styles.rightPanelActionButtons}>
         <Button
-          kind="secondary"
+          kind="primary"
           onClick={
             workflowState === 'NEW_PATIENT'
               ? () => destroySession()
@@ -46,7 +46,7 @@ const WorkflowNavigationButtons = () => {
           {t('saveAndComplete', 'Save & Complete')}
         </Button>
         <Button
-          kind="tertiary"
+          kind="danger"
           onClick={() => {
             disposeModal.current?.();
             disposeModal.current = showModal('fde-cancel-session-modal', {
