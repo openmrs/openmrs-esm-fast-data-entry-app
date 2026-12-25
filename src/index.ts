@@ -1,5 +1,6 @@
-import { defineConfigSchema, getAsyncLifecycle } from '@openmrs/esm-framework';
+import { defineConfigSchema, getAsyncLifecycle, getSyncLifecycle } from '@openmrs/esm-framework';
 import { configSchema } from './config-schema';
+import FormsHomepageLink from './forms-homepage-link';
 
 const moduleName = '@openmrs/esm-fast-data-entry-app';
 
@@ -13,6 +14,8 @@ export const importTranslation = require.context('../translations', false, /.jso
 export const root = getAsyncLifecycle(() => import('./Root'), options);
 
 export const formsAppMenuLink = getAsyncLifecycle(() => import('./forms-app-menu-link'), options);
+
+export const formsHomepageLink = getSyncLifecycle(FormsHomepageLink, options);
 
 export function startupApp() {
   defineConfigSchema(moduleName, configSchema);

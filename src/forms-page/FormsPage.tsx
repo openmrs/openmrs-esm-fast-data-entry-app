@@ -1,6 +1,15 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { DataEntryPictogram, PageHeader, PageHeaderContent, useConfig, useSession } from '@openmrs/esm-framework';
+import {
+  DataEntryPictogram,
+  isDesktop,
+  PageHeader,
+  PageHeaderContent,
+  useConfig,
+  useLayoutType,
+  useLeftNav,
+  useSession,
+} from '@openmrs/esm-framework';
 import { Tab, Tabs, TabList, TabPanels, TabPanel } from '@carbon/react';
 import { fdeWorkflowStorageName, fdeWorkflowStorageVersion } from '../context/FormWorkflowReducer';
 import { fdeGroupWorkflowStorageName, fdeGroupWorkflowStorageVersion } from '../context/GroupFormWorkflowReducer';
@@ -51,6 +60,8 @@ const prepareRowsForTable = (rawFormData = [], formCategories = []) => {
 const FormsPage = () => {
   const config = useConfig();
   const { t } = useTranslation();
+  const layout = useLayoutType();
+  useLeftNav({ name: 'homepage-dashboard-slot', basePath: window.spaBase + '/forms' });
   const { formCategories, formCategoriesToShow } = config;
   const { forms, isLoading, error } = useGetAllForms();
   const cleanRows = prepareRowsForTable(forms, formCategories);
@@ -88,7 +99,7 @@ const FormsPage = () => {
   });
 
   return (
-    <div>
+    <div className={isDesktop(layout) ? styles.hasLeftNav : undefined}>
       <PageHeader className={styles.header}>
         <PageHeaderContent illustration={<DataEntryPictogram />} title={t('fastDataEntry', 'Fast Data Entry')} />
       </PageHeader>
