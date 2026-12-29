@@ -22,6 +22,15 @@ const initialFormState = {
   visits: {},
 };
 
+// The form is only in these states while it is being validated or submitted
+const submissionStates = [
+  'VALIDATE_FOR_NEXT',
+  'VALIDATE_FOR_COMPLETE',
+  'SUBMIT_FOR_NEXT',
+  'SUBMIT_FOR_REVIEW',
+  'SUBMIT_FOR_COMPLETE',
+];
+
 const reducer = (state, action) => {
   switch (action.type) {
     case 'INITIALIZE_WORKFLOW_STATE': {
@@ -49,6 +58,8 @@ const reducer = (state, action) => {
             [action.activeFormUuid]: {
               ...initialFormState,
               ...thisSavedForm,
+              // the session may have been closed after a failed submission, the form can be edited again now
+              ...(submissionStates.includes(thisSavedForm?.workflowState) && { workflowState: 'EDIT_FORM' }),
               activePatientUuid: activePatientUuid,
               activeEncounterUuid: thisSavedForm?.encounters?.[activePatientUuid] || null,
               activeVisitUuid: thisSavedForm?.visits?.[activePatientUuid] || null,
