@@ -102,7 +102,7 @@ const GroupSessionWorkspace = () => {
     }
   }, [updateVisitUuid, activeVisitUuid, activePatientUuid]);
 
-  // If there's no active visit, trigger the creation of a new one
+  // If the encounter hasn't been saved yet, trigger the creation of a new visit
   const handleEncounterCreate = useCallback(
     (payload) => {
       // Create a visit with the same date as the encounter being saved
@@ -117,8 +117,9 @@ const GroupSessionWorkspace = () => {
           obsDatetime: obsTime.toISOString(),
         };
       });
-      const visitUuid = activeVisitUuid ? activeVisitUuid : uuid();
-      if (!activeVisitUuid) {
+      // Don't check for a visit uuid here: it is already set when saving the encounter failed before.
+      if (!activeEncounterUuid) {
+        const visitUuid = uuid();
         Object.entries(groupSessionConcepts).forEach(([field, uuid]) => {
           if (activeSessionMeta?.[field] != null && !payload.obs.some((obsItem) => obsItem.concept === uuid)) {
             payload.obs.push({
@@ -160,7 +161,7 @@ const GroupSessionWorkspace = () => {
     },
     [
       activeSessionMeta,
-      activeVisitUuid,
+      activeEncounterUuid,
       sessionLocation?.uuid,
       groupSessionConcepts,
       activeGroupUuid,

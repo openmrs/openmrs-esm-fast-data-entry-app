@@ -190,6 +190,24 @@ describe('GroupSessionWorkspace', () => {
     expect(updateVisitUuid).toHaveBeenCalledWith('generated-visit-uuid');
   });
 
+  it('does not add the visit and the session details again when a saved encounter is edited', () => {
+    const updateVisitUuid = vi.fn();
+
+    renderWorkspace({ activeEncounterUuid: 'encounter-1', activeVisitUuid: 'visit-1', updateVisitUuid });
+
+    const [formBootstrapProps] = mockFormBootstrap.mock.calls[0];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const payload: Record<string, any> = { obs: [{ concept: 'weight-concept', value: '70' }] };
+
+    act(() => {
+      formBootstrapProps.handleEncounterCreate(payload);
+    });
+
+    expect(payload.obs).toHaveLength(1);
+    expect(payload.visit).toBeUndefined();
+    expect(updateVisitUuid).not.toHaveBeenCalledWith('generated-visit-uuid');
+  });
+
   it('wires patient switching and save actions through the workflow callbacks', async () => {
     const user = userEvent.setup();
     const saveEncounter = vi.fn();
