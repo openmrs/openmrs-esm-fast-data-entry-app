@@ -81,6 +81,43 @@ describe('FormWorkflowReducer', () => {
     expect(state.forms['triage-form'].patientUuids).toEqual(['patient-a', 'patient-b']);
   });
 
+  it('does not carry a patient from the URL over to another form', () => {
+    localStorage.setItem(
+      `${fdeWorkflowStorageName}:user-1`,
+      JSON.stringify({ _storageVersion: fdeWorkflowStorageVersion, userUuid: 'user-1', forms: {} }),
+    );
+
+    const triageState = reducer(initialWorkflowState, {
+      type: 'INITIALIZE_WORKFLOW_STATE',
+      activeFormUuid: 'triage-form',
+      newPatientUuid: 'patient-a',
+      userUuid: 'user-1',
+    });
+    const vitalsState = reducer(triageState, {
+      type: 'INITIALIZE_WORKFLOW_STATE',
+      activeFormUuid: 'vitals-form',
+      userUuid: 'user-1',
+    });
+
+    expect(vitalsState.forms['triage-form'].patientUuids).toEqual(['patient-a']);
+    expect(vitalsState.forms['vitals-form'].patientUuids).toEqual([]);
+  });
+
+  it('applies a patient from the URL when there is no saved session', () => {
+    const state = reducer(initialWorkflowState, {
+      type: 'INITIALIZE_WORKFLOW_STATE',
+      activeFormUuid: 'triage-form',
+      newPatientUuid: 'patient-a',
+      userUuid: 'user-1',
+    });
+
+    expect(state.forms['triage-form']).toMatchObject({
+      workflowState: 'EDIT_FORM',
+      activePatientUuid: 'patient-a',
+      patientUuids: ['patient-a'],
+    });
+  });
+
   it('dispatches the submit event and moves the workflow into SUBMIT_FOR_NEXT', () => {
     const dispatchEventSpy = vi.spyOn(window, 'dispatchEvent');
     const state = buildState({

@@ -28,6 +28,11 @@ const reducer = (state, action) => {
           }
         : {};
 
+      const addNewPatient = (patientUuids: Array<string>) =>
+        action.newPatientUuid && !patientUuids.includes(action.newPatientUuid)
+          ? [...patientUuids, action.newPatientUuid]
+          : patientUuids;
+
       if (savedData && savedDataObject['_storageVersion'] === fdeWorkflowStorageVersion) {
         // there is localStorage data and it is still valid
         newState = {
@@ -41,23 +46,23 @@ const reducer = (state, action) => {
               ...savedDataObject.forms[action.activeFormUuid],
               // if we receive activePatientUuid from a query parameter use that one
               ...newPatient,
-              patientUuids: savedDataObject.forms[action.activeFormUuid]?.patientUuids || initialFormState.patientUuids,
+              patientUuids: addNewPatient(
+                savedDataObject.forms[action.activeFormUuid]?.patientUuids || initialFormState.patientUuids,
+              ),
             },
           },
         };
-        if (
-          action.newPatientUuid &&
-          !newState.forms[action.activeFormUuid].patientUuids.includes(action.newPatientUuid)
-        ) {
-          newState.forms[action.activeFormUuid].patientUuids.push(action.newPatientUuid);
-        }
       } else {
         // no localStorage data, or we should void it
         newState = {
           ...initialWorkflowState,
           _storageVersion: fdeWorkflowStorageVersion,
           forms: {
-            [action.activeFormUuid]: initialFormState,
+            [action.activeFormUuid]: {
+              ...initialFormState,
+              ...newPatient,
+              patientUuids: addNewPatient(initialFormState.patientUuids),
+            },
           },
           activeFormUuid: action.activeFormUuid,
           userUuid: action.userUuid,
