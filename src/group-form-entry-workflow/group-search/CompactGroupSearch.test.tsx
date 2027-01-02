@@ -29,12 +29,20 @@ const requestedTerms = () => [
 describe('CompactGroupSearch', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.stubGlobal(
+      'IntersectionObserver',
+      vi.fn(function () {
+        return { observe: vi.fn(), disconnect: vi.fn() };
+      }),
+    );
+    Element.prototype.scrollIntoView = vi.fn();
     mockUseDebounce.mockImplementation(useDelayedValue);
     mockUseSearchCohortInfinite.mockReturnValue({ isLoading: true, data: null } as never);
   });
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   const type = (value: string) => fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
@@ -50,13 +58,28 @@ describe('CompactGroupSearch', () => {
     expect(requestedTerms()).toEqual(['group']);
   });
 
-  it('does not keep the results of the previous search while the user is typing', () => {
-    render(<CompactGroupSearch />);
+  it('does not let the user select a group from the previous search while typing', () => {
+    const selectGroupAction = vi.fn();
+    mockUseSearchCohortInfinite.mockImplementation(
+      ({ searching }) =>
+        (searching
+          ? { isLoading: false, data: [{ uuid: 'group-uuid', name: 'Mothers', cohortMembers: [] }], totalResults: 1 }
+          : { isLoading: true, data: null }) as never,
+    );
+    render(<CompactGroupSearch selectGroupAction={selectGroupAction} />);
 
-    type('group');
+    type('moth');
     act(() => vi.advanceTimersByTime(300));
-    type('groups');
+    expect(screen.getByText('Mothers')).toBeInTheDocument();
 
-    expect(mockUseSearchCohortInfinite).toHaveBeenLastCalledWith(expect.objectContaining({ searching: false }));
+    type('mothe');
+    expect(screen.queryByText('Mothers')).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Enter' });
+    fireEvent.keyUp(window, { key: 'Enter' });
+    expect(selectGroupAction).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.keyDown(window, { key: 'Enter' });
+    expect(selectGroupAction).toHaveBeenCalledTimes(1);
   });
 });
