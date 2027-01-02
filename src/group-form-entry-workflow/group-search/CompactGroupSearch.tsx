@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { debounce } from 'lodash-es';
 import { Button, Search } from '@carbon/react';
+import { useDebounce } from '@openmrs/esm-framework';
 import GroupSearch from './GroupSearch';
 import { type GroupType } from '../../context/GroupFormWorkflowContext';
 import styles from './compact-group-search.scss';
@@ -13,6 +13,9 @@ interface CompactGroupSearchProps {
 const CompactGroupSearch: React.FC<CompactGroupSearchProps> = ({ selectGroupAction }) => {
   const { t } = useTranslation();
   const [query, setQuery] = useState('');
+  const debouncedQuery = useDebounce(query);
+  // while the user is still typing there is nothing to search for yet, so show the loading state
+  const searchTerm = debouncedQuery === query ? query : '';
   const [dropdownShown, setDropdownShown] = useState(false);
 
   const onGroupSelect = (group) => {
@@ -22,10 +25,6 @@ const CompactGroupSearch: React.FC<CompactGroupSearchProps> = ({ selectGroupActi
   };
 
   const handleSearchChange = (e) => {
-    debounce((q) => {
-      setDropdownShown(!!e.length);
-      setQuery(q);
-    }, 300);
     setQuery(e);
     if (e.length) {
       setDropdownShown(true);
@@ -55,7 +54,7 @@ const CompactGroupSearch: React.FC<CompactGroupSearchProps> = ({ selectGroupActi
       </div>
       {dropdownShown && (
         <div className={styles.floatingSearchResultsContainer}>
-          <GroupSearch query={query} selectGroupAction={onGroupSelect} />
+          <GroupSearch query={searchTerm} selectGroupAction={onGroupSelect} />
         </div>
       )}
     </div>
