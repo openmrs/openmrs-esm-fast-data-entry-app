@@ -44,7 +44,7 @@ const useSearchEndpointInfinite = (arg0: SearchInfiniteProps): SearchResponse =>
       if (prevPageData && !prevPageData?.data?.links.some((link) => link.rel === 'next')) {
         return null;
       }
-      let url = `${baseUrl}?q=${searchTerm}`;
+      let url = `${baseUrl}?q=${encodeURIComponent(searchTerm)}`;
       const params = {
         // merge passed parameters and default parameters
         // this way the defaults can be overriden if needed
